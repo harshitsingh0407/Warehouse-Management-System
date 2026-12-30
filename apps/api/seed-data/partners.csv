@@ -1,0 +1,3 @@
+type,code,name,email,phone,addressLine1,city,postalCode,country
+SUPPLIER,ACME-TOOLS,Acme Tools Ltd,orders@acme-tools.example.com,+91 80 5555 0100,12 Industrial Estate,Bengaluru,560058,IN
+CUSTOMER,CUST-1001,Bright Hardware Stores,buyer@bright-hardware.example.com,+91 22 5555 0199,45 Market Road,Mumbai,400001,IN

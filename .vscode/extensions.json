@@ -1,0 +1,13 @@
+{
+  // VS Code shows a "recommended extensions" prompt when the folder is opened.
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "editorconfig.editorconfig",
+    "bradlc.vscode-tailwindcss",
+    "bierner.markdown-mermaid",
+    "vitest.explorer",
+    "ms-playwright.playwright",
+    "postman.postman-for-vscode"
+  ]
+}

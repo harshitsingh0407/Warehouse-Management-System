@@ -1,0 +1,10 @@
+{
+  // Editor + typecheck config (includes tests). Builds use tsconfig.build.json.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": []
+  },
+  "include": ["src"]
+}

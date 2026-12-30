@@ -1,0 +1,47 @@
+{
+  "name": "wms",
+  "version": "0.0.0",
+  "private": true,
+  "description": "WMS - Warehouse Management System (React + Node.js + Express + PostgreSQL)",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @wms/api --filter @wms/web dev",
+    "dev:api": "pnpm --filter @wms/api dev",
+    "dev:web": "pnpm --filter @wms/web dev",
+    "db:generate": "pnpm --filter @wms/api db:generate",
+    "db:migrate": "pnpm --filter @wms/api db:migrate",
+    "db:seed": "pnpm --filter @wms/api db:seed",
+    "db:reset": "pnpm --filter @wms/api db:reset",
+    "db:seed:volume": "pnpm --filter @wms/api db:seed:volume",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "security": "pnpm security:secrets && pnpm security:licenses && pnpm security:audit",
+    "security:secrets": "node scripts/check-secrets.mjs",
+    "security:licenses": "node scripts/check-licenses.mjs",
+    "security:audit": "pnpm audit --prod --audit-level moderate",
+    "load-test": "node scripts/load-test.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

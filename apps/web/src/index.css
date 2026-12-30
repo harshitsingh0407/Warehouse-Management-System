@@ -1,0 +1,49 @@
+/* Tailwind v4: one import generates only the utility classes our components actually use. */
+@import 'tailwindcss';
+
+/*
+ * `ops:` variant (Phase 8): applies inside the operator view (<div class="ops">). Shared
+ * components get thumb-sized targets there (`ops:min-h-12`) without a second copy of each
+ * component. 48 px is the usual minimum for a reliable tap with a thumb, gloves included.
+ */
+@custom-variant ops (&:where(.ops, .ops *));
+
+/*
+ * UI refresh (ADR-0031). Deliberately small: the system font stack (no web-font download,
+ * nothing new in the supply chain), numbers that line up in columns, and one accent colour
+ * (Tailwind's blue) used only for the main action, the current menu item, links and focus.
+ */
+@theme {
+  --font-sans:
+    'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial,
+    sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  /*
+   * After each page change, route-a11y moves focus to the page's <h1> so screen readers
+   * announce the new page. The heading is not something to click or type into, so it needs
+   * no focus outline (WCAG asks for one on interactive controls; those keep theirs).
+   */
+  h1[tabindex='-1']:focus {
+    outline: none;
+  }
+  /* Slim, quiet scrollbars in the sidebar and tables. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
+  }
+}
+
+/* Printing label sheets: white page, no browser margins beyond a small edge. */
+@media print {
+  @page {
+    margin: 8mm;
+  }
+  body {
+    background: white;
+  }
+}

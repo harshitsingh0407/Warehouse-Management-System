@@ -1,0 +1,4 @@
+warehouse,location,sku,qty
+MAIN,A-01-03,SKU-200,40
+MAIN,A-01-04,SKU-200,12
+MAIN,B-01-01,SKU-300,25

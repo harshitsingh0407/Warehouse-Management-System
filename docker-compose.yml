@@ -1,0 +1,84 @@
+# Local container stack. Works with Docker Compose and with `podman compose`.
+# Run ONLY on the personal laptop (Phase 0b). This laptop uses the local
+# PostgreSQL 16 Windows service and `pnpm dev` instead.
+#
+#   cp .env.example .env      # then set POSTGRES_PASSWORD, JWT_ACCESS_SECRET, SEED_USER_PASSWORD
+#   podman compose up -d --build          # db → migrate (one-shot) → api → web
+#   podman compose run --rm api node dist/cli/seed.js   # demo org + users (once)
+#   open http://localhost:8080
+#
+# Flow: browser → web (nginx :8080, serves SPA, proxies /api) → api (:3000) → db (:5432)
+
+name: wms
+
+services:
+  db:
+    # Same major version as local dev (16.4) and Neon, so behaviour matches everywhere.
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-wms_dev}
+    ports:
+      # Bind to localhost only: the database is not reachable from the network.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - wms-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot job: apply database migrations, then exit. The api starts only if it succeeded —
+  # the same "migrate before deploy" step Render runs as a pre-deploy command in production.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['node', 'dist/cli/migrate.js']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-wms_dev}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      LOG_LEVEL: info
+      # "db" is the service name: compose's internal DNS resolves it to the container.
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-wms_dev}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
+      CORS_ORIGIN: http://localhost:8080
+      TRUST_PROXY: '1' # nginx in front
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - '127.0.0.1:3000:3000'
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://api:3000
+    depends_on:
+      - api
+    ports:
+      - '127.0.0.1:8080:8080'
+
+volumes:
+  wms-pgdata:

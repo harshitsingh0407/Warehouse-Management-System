@@ -1,0 +1,5 @@
+warehouse,code,name,kind,type,parent
+MAIN,D,Zone D,ZONE,STORAGE,
+MAIN,D-01,,AISLE,STORAGE,X
+MAIN,d 01 02,,BIN,STORAGE,D
+MAIN,D-02,,SHELF,STORAGE,D

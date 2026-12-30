@@ -1,0 +1,6 @@
+warehouse,code,name,kind,type,parent
+MAIN,C,Zone C - overflow,ZONE,STORAGE,
+MAIN,C-01,Aisle C-01,AISLE,STORAGE,C
+MAIN,C-01-01,,BIN,STORAGE,C-01
+MAIN,C-01-02,,BIN,STORAGE,C-01
+MAIN,C-01-03,,BIN,STORAGE,C-01

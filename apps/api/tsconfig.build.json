@@ -1,0 +1,12 @@
+{
+  // Production build. Two differences from tsconfig.json:
+  //  1. tests are excluded from dist/;
+  //  2. customConditions is cleared, so @wms/shared resolves to its built dist/ (.d.ts),
+  //     exactly as Node will resolve it at runtime. Requires @wms/shared to be built first
+  //     (`pnpm -r build` does this automatically in dependency order).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "customConditions": []
+  },
+  "exclude": ["src/**/*.test.ts", "src/test/**"]
+}

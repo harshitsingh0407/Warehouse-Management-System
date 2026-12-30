@@ -1,0 +1,21 @@
+{
+  // Code that runs in Node: config files and the Playwright E2E tests (they drive a browser
+  // from Node; the page code they test is checked by tsconfig.json).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "lib": ["ES2023", "DOM"],
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": [
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "security-headers.ts",
+    "e2e/**/*.ts"
+  ]
+}

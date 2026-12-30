@@ -1,0 +1,37 @@
+# nginx config for the web container (local parity with Netlify).
+# ${API_UPSTREAM} is substituted at container start (default http://api:3000).
+server {
+  listen 8080;
+  server_name _;
+  root /usr/share/nginx/html;
+
+  # Same-origin API proxy (ADR-0007): the browser only ever talks to this origin.
+  location /api/ {
+    proxy_pass ${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+  }
+
+  # Hashed build assets never change: cache for a year.
+  location /assets/ {
+    include /etc/nginx/security-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
+
+  # Source maps are built (for error tracking, Phase 11) but not published.
+  location ~ \.map$ {
+    return 404;
+  }
+
+  # SPA fallback: unknown paths return index.html and React Router decides what to show.
+  # index.html itself must never be cached, so new deploys are picked up immediately.
+  location / {
+    include /etc/nginx/security-headers.conf;
+    add_header Cache-Control "no-cache";
+    try_files $uri /index.html;
+  }
+}

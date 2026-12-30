@@ -1,0 +1,5 @@
+{
+  // Production build: emits dist/*.js + .d.ts, excludes tests.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts"]
+}

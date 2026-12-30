@@ -1,0 +1,2 @@
+asnNumber,supplier,warehouse,sku,expectedQty,notes
+ASN-1001,ACME-TOOLS,MAIN,SKU-100,10,Demo delivery: 10 cordless drills

@@ -1,0 +1,2 @@
+orderNumber,customer,warehouse,sku,qty,notes
+SO-5001,CUST-1001,MAIN,SKU-100,2,Demo order: allocate after ASN-1001 is put away

@@ -1,0 +1,17 @@
+# Keep the build context small and free of secrets / host-specific files.
+# Dependencies are installed INSIDE the image (Linux binaries), never copied from Windows.
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+.vscode
+docs
+postman
+**/*.log
+**/playwright-report
+**/test-results
+*.dump

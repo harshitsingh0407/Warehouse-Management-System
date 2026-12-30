@@ -1,0 +1,16 @@
+# Which folders are workspace packages. Each folder below with a package.json
+# becomes a package that others can depend on with "workspace:*".
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Supply-chain safety: pnpm does NOT run dependencies' install scripts unless they are
+# explicitly allowed here (a compromised package can't run code on `pnpm install`).
+# Every entry must be justified:
+allowBuilds:
+  # Downloads its native binary for this OS. Used by tsx (API dev) and Vite (web build).
+  esbuild: true
+
+# pnpm also refuses package versions published very recently (a hijacked release is usually
+# detected and pulled within hours). We do NOT add exclusions to bypass that policy; pick a
+# slightly older version instead.
