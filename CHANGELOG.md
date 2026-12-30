@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- `docs/local-setup.md`: step-by-step local setup without Docker, from a clean computer to the
+  running app with demo data (Git, Node and pnpm via Corepack, PostgreSQL user and database,
+  `apps/api/.env`, migrate, seed, run), with a troubleshooting table. Linked from the README.
+
 ### Changed
 
 - My account page redesigned for every role (no API change; data from the session). Profile

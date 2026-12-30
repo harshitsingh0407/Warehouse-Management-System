@@ -39,6 +39,9 @@ scripts/         Security checks, load test
 
 ## Getting started
 
+New machine? Follow [docs/local-setup.md](docs/local-setup.md): every step from a clean computer
+to the running app with demo data.
+
 ```powershell
 pnpm install
 ```
@@ -75,6 +78,7 @@ disposable database, never your dev data.
 | [PROJECT_FEATURES_AND_DEMO_GUIDE.md](PROJECT_FEATURES_AND_DEMO_GUIDE.md) | Every feature, and the live client demo script       |
 | [TECH_STACK_DEEP_DIVE.md](TECH_STACK_DEEP_DIVE.md)                       | Every technology, explained for beginners            |
 | [ENTERPRISE_DATA_FLOW.md](ENTERPRISE_DATA_FLOW.md)                       | How data flows UI → API → database → UI, with traces |
+| [docs/local-setup.md](docs/local-setup.md)                               | Step-by-step local setup on a new machine            |
 | [docs/architecture.md](docs/architecture.md)                             | How the system is designed                           |
 | [docs/handbook/](docs/handbook/README.md)                                | Learning the stack, chapter by chapter               |
 | [docs/build-log/](docs/build-log/README.md)                              | What each phase built and how data flows             |
