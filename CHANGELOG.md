@@ -7,6 +7,42 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 
+- **Organization onboarding and member management** (ADR-0032, handbook 05 §12):
+  - CLI `pnpm org:create` creates an organization and its first admin in one transaction. It
+    prints a random temporary password once, stores only its argon2 hash, and records the audit
+    entry `org.created`.
+  - Break-glass CLI `pnpm org:reset-admin` gives an active admin a new temporary password and
+    ends their sessions. `:prod` variants of both run from `dist/`.
+  - **Members** page for admins: Add member (any role, one-time password dialog with Copy),
+    change role, reset password, deactivate / reactivate.
+  - Guards: last-admin protection (row locks, so two admins demoting each other can't leave
+    zero); no actions on your own row; a password can't be reset for an account that also
+    belongs to another organization; one email per person across all organizations (409
+    `EMAIL_TAKEN`, shown under the field). Deactivation applies to one organization's membership
+    and ends that organization's sessions.
+  - Forced first-sign-in password change, enforced by the API: the access token carries `pwc`
+    and every route except `/auth/me` and `/auth/change-password` answers 403
+    `PASSWORD_CHANGE_REQUIRED`. The web app shows only **Set your new password** until it is
+    done.
+  - `POST /api/v1/auth/change-password` and a **Change password** page (linked from the
+    Security card on My account). A change ends every other session.
+  - Shared NIST-style password policy (`packages/shared/src/password-policy.ts`): 12–128
+    characters, common-password blocklist, must not contain the email name.
+  - Migration `0008_user_onboarding`: `users.must_change_password`,
+    `users.password_changed_at`, `memberships.is_active`, plus a partial index on active
+    admins.
+  - Every change is audited without the password; logs redact password fields.
+  - Tests: `org.int.test.ts` (API, race, CLI functions), `password-policy.test.ts`,
+    `temp-password.test.ts`.
+
+- `END_TO_END_WALKTHROUGH.md`: a manual UI walkthrough of every feature, playing all four roles,
+  on a new Blinkit warehouse in Raebareli (warehouse, zones, aisles and bins; supplier, customer
+  and SKUs; ASN, check-in, receiving with damage, putaway, stock, ledger, write-off, blind cycle
+  count; order, allocation, picking, packing slip, dispatch; dashboard, audit log, viewer). Exact
+  labels, sample data and expected results come from the code, and the scenario was run against
+  the API. Lists what the system does not do (user sign-up, packing station, delivery
+  confirmation). Linked from the README.
+
 - `docs/local-setup.md`: step-by-step local setup without Docker, from a clean computer to the
   running app with demo data (Git, Node and pnpm via Corepack, PostgreSQL user and database,
   `apps/api/.env`, migrate, seed, run), with a troubleshooting table. Linked from the README.

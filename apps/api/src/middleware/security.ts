@@ -96,6 +96,31 @@ export function authenticated(
 }
 
 /**
+ * POST /auth/change-password checks the CURRENT password, so it is a second place to guess
+ * one (someone at an unlocked computer). Like login: 10 FAILED attempts per 15 minutes, here
+ * per signed-in user (it runs after authenticate). The web form checks the password rules
+ * before sending, so ordinary typos in the new password rarely reach this count.
+ */
+export function passwordChangeRateLimit(): RequestHandler {
+  return rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    identifier: 'password-change',
+    keyGenerator: (_req, res) => `user:${res.locals.auth?.userId ?? 'anonymous'}`,
+    handler: (_req, _res, next) => {
+      next(
+        new AppError(429, ErrorCode.RATE_LIMITED, 'Too many requests', {
+          detail: 'Too many failed attempts to change your password. Try again in 15 minutes.',
+        }),
+      );
+    },
+  });
+}
+
+/**
  * Browser error reports (POST /client-errors) per IP: enough for a real burst, too little to be
  * a cheap way of filling the logs.
  */

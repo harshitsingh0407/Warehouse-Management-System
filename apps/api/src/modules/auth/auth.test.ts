@@ -15,7 +15,23 @@ describe('access tokens', () => {
     const tokens = createTokenService(config);
     const { token, expiresIn } = await tokens.signAccessToken(claims);
     expect(expiresIn).toBe(900);
-    await expect(tokens.verifyAccessToken(token)).resolves.toEqual(claims);
+    await expect(tokens.verifyAccessToken(token)).resolves.toEqual({
+      ...claims,
+      mustChangePassword: false,
+    });
+  });
+
+  it('carries the "must change password" mark only when set (pwc claim)', async () => {
+    const tokens = createTokenService(config);
+    const pending = await tokens.signAccessToken({ ...claims, mustChangePassword: true });
+    const normal = await tokens.signAccessToken(claims);
+    const payload = (t: string) =>
+      JSON.parse(Buffer.from(t.split('.')[1] ?? '', 'base64url').toString()) as object;
+    expect(payload(pending.token)).toHaveProperty('pwc', true);
+    expect(payload(normal.token)).not.toHaveProperty('pwc');
+    await expect(tokens.verifyAccessToken(pending.token)).resolves.toMatchObject({
+      mustChangePassword: true,
+    });
   });
 
   it('reports TOKEN_EXPIRED after the TTL', async () => {
@@ -115,6 +131,19 @@ describe('authenticate + requirePermission (no DB needed)', () => {
       .auth(await tokenFor('viewer'), { type: 'bearer' });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('FORBIDDEN');
+  });
+
+  it('403 PASSWORD_CHANGE_REQUIRED while a temporary password is pending', async () => {
+    const { token } = await tokens.signAccessToken({
+      userId: 'u',
+      orgId: 'o',
+      role: 'manager',
+      sessionId: 's',
+      mustChangePassword: true,
+    });
+    const res = await request(app).get('/api/v1/org/members').auth(token, { type: 'bearer' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
   });
 
   it('unknown API routes are 404, not 401', async () => {

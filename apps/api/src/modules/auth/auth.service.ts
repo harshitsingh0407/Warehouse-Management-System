@@ -1,19 +1,26 @@
 import {
   ErrorCode,
+  passwordProblem,
   permissionsForRole,
   type AuthResponse,
+  type ChangePasswordRequest,
   type LoginRequest,
   type Session,
 } from '@wms/shared';
 import type { Config } from '../../config/env.js';
 import { withTx, type Db, type DbExecutor } from '../../db/client.js';
-import { BusinessRuleError, ForbiddenError, UnauthenticatedError } from '../../lib/errors.js';
+import {
+  AppError,
+  BusinessRuleError,
+  ForbiddenError,
+  UnauthenticatedError,
+} from '../../lib/errors.js';
 import { createConcurrencyGate } from '../../lib/concurrency-gate.js';
 import { newId } from '../../lib/ids.js';
 import type { RequestContext } from '../../lib/request-context.js';
 import { recordAudit } from '../audit/audit.repository.js';
 import * as repo from './auth.repository.js';
-import { burnPasswordCheck, verifyPassword } from './password.js';
+import { burnPasswordCheck, hashPassword, verifyPassword } from './password.js';
 import {
   generateRefreshToken,
   hashRefreshToken,
@@ -84,7 +91,17 @@ export function createAuthService({ db, tokens, config, now = () => new Date() }
       },
       role: membership.role,
       permissions: [...permissionsForRole(membership.role)],
+      mustChangePassword: user.mustChangePassword,
+      passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
     };
+  }
+
+  /** User, membership and organization all still active: the three checks for every session. */
+  function canUse(
+    user: repo.UserRow | undefined,
+    membership: repo.MembershipWithOrg | undefined,
+  ): membership is repo.MembershipWithOrg {
+    return Boolean(user?.isActive && membership?.isActive && membership.org.isActive);
   }
 
   async function issue(
@@ -108,6 +125,7 @@ export function createAuthService({ db, tokens, config, now = () => new Date() }
       orgId: session.organization.id,
       role: session.role,
       sessionId: familyId,
+      mustChangePassword: session.mustChangePassword,
     });
     return {
       row,
@@ -243,7 +261,7 @@ export function createAuthService({ db, tokens, config, now = () => new Date() }
       const membership = user?.isActive
         ? await repo.findMembership(tx, current.userId, current.orgId)
         : undefined;
-      if (!user || !membership || !membership.org.isActive) {
+      if (!user || !canUse(user, membership)) {
         await repo.revokeFamily(tx, current.familyId, 'access_revoked', at);
         return { kind: 'reject', reason: 'access_revoked' };
       }
@@ -294,12 +312,88 @@ export function createAuthService({ db, tokens, config, now = () => new Date() }
     const membership = user?.isActive
       ? await repo.findMembership(db, claims.userId, claims.orgId)
       : undefined;
-    // Same three checks as refresh (user active, still a member, organization active).
-    if (!user || !membership || !membership.org.isActive) throw sessionExpired('access_revoked');
+    // Same three checks as refresh (user active, membership active, organization active).
+    if (!user || !canUse(user, membership)) throw sessionExpired('access_revoked');
     return toSession(user, membership);
   }
 
-  return { login, refresh, logout, me };
+  /**
+   * POST /auth/change-password (ADR-0032). The signed-in user sets their own password: after a
+   * temporary one (first sign-in, forced) or any time from My account.
+   *
+   *   verify current password (argon2, through the same gate as login)
+   *   → check the policy, including "not your email name" (needs the user, so done here)
+   *   → TX: new hash + clear the "must change" flag + end EVERY session of this user
+   *         (all organizations: anyone holding the old password's sessions is out)
+   *         + start a fresh session for this tab + audit row
+   *   ← a new session (new tokens, no `pwc` claim), so this tab carries on signed in
+   */
+  async function changePassword(
+    claims: { userId: string; orgId: string },
+    input: ChangePasswordRequest,
+    ctx: RequestContext,
+  ): Promise<IssuedSession> {
+    const user = await repo.findUserById(db, claims.userId);
+    const membership = user?.isActive
+      ? await repo.findMembership(db, claims.userId, claims.orgId)
+      : undefined;
+    if (!user || !canUse(user, membership)) throw sessionExpired('access_revoked');
+
+    const currentOk = await passwordGate.run(() =>
+      verifyPassword(user.passwordHash, input.currentPassword),
+    );
+    if (!currentOk) {
+      await recordAudit(db, ctx, {
+        action: 'auth.password.change_failed',
+        orgId: claims.orgId,
+        actorUserId: user.id,
+        details: { reason: 'wrong_current_password' },
+      });
+      throw new AppError(400, ErrorCode.WRONG_PASSWORD, 'Wrong password', {
+        detail: 'Your current password is incorrect.',
+        errors: [{ path: 'body.currentPassword', message: 'Your current password is incorrect.' }],
+      });
+    }
+
+    const problem =
+      input.newPassword === input.currentPassword
+        ? 'Choose a password different from your current one.'
+        : passwordProblem(input.newPassword, { email: user.email });
+    if (problem) {
+      throw new AppError(400, ErrorCode.WEAK_PASSWORD, 'Weak password', {
+        detail: problem,
+        errors: [{ path: 'body.newPassword', message: problem }],
+      });
+    }
+
+    const passwordHash = await passwordGate.run(() => hashPassword(input.newPassword));
+    const at = now();
+    const familyId = newId();
+    const issued = await withTx(db, async (tx) => {
+      await repo.setPassword(tx, user.id, { passwordHash, temporary: false, at });
+      const ended = await repo.revokeAllForUser(tx, user.id, 'password_changed', at);
+      const fresh = { ...user, mustChangePassword: false, passwordChangedAt: at };
+      const result = await issue(tx, toSession(fresh, membership), familyId, ctx);
+      await recordAudit(tx, ctx, {
+        action: 'auth.password.changed',
+        orgId: claims.orgId,
+        actorUserId: user.id,
+        entityType: 'user',
+        entityId: user.id,
+        details: { wasTemporary: user.mustChangePassword, sessionsEnded: ended },
+      });
+      return result;
+    });
+
+    ctx.log.info({ userId: user.id, sessionId: familyId }, 'password changed');
+    return {
+      body: issued.body,
+      refreshToken: issued.refreshToken,
+      refreshExpiresAt: issued.row.expiresAt,
+    };
+  }
+
+  return { login, refresh, logout, me, changePassword };
 }
 
 export type AuthService = ReturnType<typeof createAuthService>;

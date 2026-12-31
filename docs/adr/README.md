@@ -44,3 +44,4 @@ Rules:
 | 0029 | [Transient failures answer 503 + Retry-After; the browser reports its own errors](0029-transient-errors-and-client-error-reports.md)      | Accepted |
 | 0030 | [E2E and accessibility tests with Playwright + axe; API contract with Postman CLI](0030-e2e-and-accessibility-with-playwright-and-axe.md) | Accepted |
 | 0031 | [UI refresh: sidebar shell, one accent colour, quiet secondary actions](0031-ui-refresh-sidebar-shell-and-one-accent-colour.md)           | Accepted |
+| 0032 | [Organization onboarding, temporary passwords and member management](0032-org-onboarding-temporary-passwords-and-member-management.md)    | Accepted |

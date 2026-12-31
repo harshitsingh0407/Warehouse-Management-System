@@ -11,6 +11,7 @@ import {
   Database,
   Eye,
   Fingerprint,
+  KeyRound,
   Lock,
   LogOut,
   Mail,
@@ -28,6 +29,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { PageHeader } from '../../components/ui/page-header';
 import { cn } from '../../lib/utils';
+import { CHANGE_PASSWORD_PATH } from '../auth/return-to';
 import { useAuth } from '../auth/use-auth';
 import { TASK_WORK } from '../tasks/task-routes';
 import {
@@ -60,6 +62,8 @@ const ACCESS_TONE: Record<AccessLevel, 'green' | 'blue' | 'neutral'> = {
 };
 
 type Filter = 'all' | 'allowed' | 'not-allowed';
+
+const passwordChangedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 /**
  * My account: who I am, where I am signed in, and what my role lets me do.
@@ -163,6 +167,31 @@ export function AccountPage() {
             >
               <LogOut aria-hidden /> Sign out
             </Button>
+          </div>
+
+          {/* ── Security (ADR-0032) ───────────────────────────────── */}
+          <div
+            role="region"
+            aria-labelledby="security-heading"
+            className="border-t border-slate-100 px-5 py-4"
+          >
+            <h2
+              id="security-heading"
+              className="flex items-center gap-2 text-sm font-semibold text-slate-900"
+            >
+              <KeyRound className="size-4 text-slate-500" aria-hidden /> Security
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              {session.passwordChangedAt
+                ? `Password last changed ${passwordChangedFormat.format(new Date(session.passwordChangedAt))}.`
+                : 'You have not changed your password in this app yet.'}
+            </p>
+            <Link
+              to={CHANGE_PASSWORD_PATH}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-sm ring-1 ring-slate-300 ring-inset hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              Change password
+            </Link>
           </div>
         </section>
 

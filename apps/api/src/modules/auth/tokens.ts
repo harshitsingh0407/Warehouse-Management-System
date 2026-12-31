@@ -28,6 +28,13 @@ export interface AccessClaims {
   role: Role;
   /** Session id = refresh-token family id. Lets logs tie requests to one login session. */
   sessionId: string;
+  /**
+   * The user still has a generated temporary password (`pwc` claim, ADR-0032). `authenticate`
+   * then refuses every route except the few that let them set their own password. Carried in
+   * the token so this check costs no database query. Absent means false (seed scripts and
+   * tests build contexts without it); verifyAccessToken always sets it.
+   */
+  mustChangePassword?: boolean;
 }
 
 export interface TokenService {
@@ -42,9 +49,13 @@ export function createTokenService(
   const key = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
   return {
-    async signAccessToken({ userId, orgId, role, sessionId }) {
+    async signAccessToken({ userId, orgId, role, sessionId, mustChangePassword }) {
       const iat = Math.floor(now().getTime() / 1000);
-      const token = await new SignJWT({ org: orgId, role, sid: sessionId })
+      // `pwc` is only present when true, so ordinary tokens stay exactly as they were.
+      const claims = mustChangePassword
+        ? { org: orgId, role, sid: sessionId, pwc: true }
+        : { org: orgId, role, sid: sessionId };
+      const token = await new SignJWT(claims)
         .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
         .setSubject(userId)
         .setIssuer(JWT_ISSUER)
@@ -74,7 +85,13 @@ export function createTokenService(
             detail: 'Malformed access token.',
           });
         }
-        return { userId: payload.sub, orgId: payload.org, role: role.data, sessionId: payload.sid };
+        return {
+          userId: payload.sub,
+          orgId: payload.org,
+          role: role.data,
+          sessionId: payload.sid,
+          mustChangePassword: payload.pwc === true,
+        };
       } catch (err) {
         if (err instanceof UnauthenticatedError) throw err;
         if (err instanceof joseErrors.JWTExpired) {

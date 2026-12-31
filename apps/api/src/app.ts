@@ -13,6 +13,7 @@ import {
   clientErrorRateLimit,
   corsPolicy,
   loginRateLimit,
+  passwordChangeRateLimit,
   securityHeaders,
   userRateLimit,
 } from './middleware/security.js';
@@ -35,7 +36,8 @@ import { createInboundService } from './modules/inbound/inbound.service.js';
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { createInventoryService } from './modules/inventory/inventory.service.js';
 import { masterDataRouters } from './modules/masterdata/masterdata.module.js';
-import { createOrgService, orgRoutes } from './modules/org/org.module.js';
+import { orgRoutes } from './modules/org/org.routes.js';
+import { createOrgService } from './modules/org/org.service.js';
 import { outboundRoutes } from './modules/outbound/outbound.routes.js';
 import { createOutboundService } from './modules/outbound/outbound.service.js';
 import { taskRoutes } from './modules/tasks/task.routes.js';
@@ -79,6 +81,13 @@ export function createApp({ config, logger, db, pingDatabase, now }: AppDeps): E
   const tokens = createTokenService(config, now);
   // Verify the token, then count the request against that user's budget (ADR-0028).
   const requireAuth = authenticated(authenticate(tokens), userRateLimit(config));
+  // Same, but also lets in a user who still has a temporary password (ADR-0032): used only
+  // by GET /auth/me and POST /auth/change-password. Every other route uses requireAuth,
+  // which answers 403 PASSWORD_CHANGE_REQUIRED for such a user.
+  const requireAuthAllowingPasswordChange = authenticated(
+    authenticate(tokens, { allowPendingPasswordChange: true }),
+    userRateLimit(config),
+  );
   const healthController = createHealthController(
     createHealthService({ pingDatabase, config, logger }),
   );
@@ -86,7 +95,7 @@ export function createApp({ config, logger, db, pingDatabase, now }: AppDeps): E
     createAuthService({ db, tokens, config, ...(now ? { now } : {}) }),
     config,
   );
-  const orgService = createOrgService(db);
+  const orgService = createOrgService(db, now);
 
   // 4. Infrastructure probes: no rate limit, no auth
   app.use('/health', healthProbeRoutes(healthController));
@@ -99,7 +108,8 @@ export function createApp({ config, logger, db, pingDatabase, now }: AppDeps): E
     '/auth',
     authRoutes(authController, {
       loginRateLimit: loginRateLimit(config),
-      authenticate: requireAuth,
+      authenticateAllowingPasswordChange: requireAuthAllowingPasswordChange,
+      passwordChangeRateLimit: passwordChangeRateLimit(),
     }),
   );
   // Protected modules: each mount point states its guard explicitly. Mounting authenticate

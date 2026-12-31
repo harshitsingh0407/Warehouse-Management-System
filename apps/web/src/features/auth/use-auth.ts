@@ -1,8 +1,31 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { z } from 'zod';
-import { AuthResponseSchema, type LoginRequest, type Permission } from '@wms/shared';
+import {
+  AuthResponseSchema,
+  type ChangePasswordRequest,
+  type LoginRequest,
+  type Permission,
+} from '@wms/shared';
 import { apiFetch } from '../../lib/api-client';
 import { sessionStore } from '../../lib/session-store';
+
+/**
+ * POST /auth/change-password → the server ends every old session and answers with a NEW one
+ * (new access token without the "must change password" mark, new refresh cookie). Storing it
+ * keeps this tab signed in; other tabs and devices must sign in again with the new password.
+ */
+export async function changePassword(input: ChangePasswordRequest): Promise<void> {
+  const {
+    accessToken,
+    expiresIn: _expiresIn,
+    ...session
+  } = await apiFetch('/auth/change-password', {
+    method: 'POST',
+    body: input,
+    schema: AuthResponseSchema,
+  });
+  sessionStore.set({ status: 'authenticated', session, accessToken });
+}
 
 /** POST /auth/login → store the session. Throws ApiError (the form shows it). */
 export async function signIn(credentials: LoginRequest): Promise<void> {

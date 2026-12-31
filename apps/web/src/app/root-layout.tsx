@@ -50,7 +50,9 @@ export function RootLayout() {
   // The two shells get different `key`s so React mounts a FRESH RouteFocusAndTitle when the
   // session arrives. Without it, React would reuse the signed-out one (same position, same
   // type) and keep watching the old, removed <main>: the tab title would stay "WMS".
-  if (!session) {
+  // A person who must still replace a temporary password (ADR-0032) also gets the plain shell:
+  // no navigation to pages they can't open yet, just the "Set your new password" form.
+  if (!session || session.mustChangePassword) {
     return (
       <div key="signed-out" className="min-h-screen bg-slate-50">
         <SkipLink />

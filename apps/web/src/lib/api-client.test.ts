@@ -81,6 +81,8 @@ describe('auth: bearer token, silent refresh, single-flight', () => {
     organization: { id: '0190f0a0-0000-7000-8000-000000000002', code: 'ACME', name: 'Acme' },
     role: 'viewer' as const,
     permissions: ['inventory:read' as const],
+    mustChangePassword: false,
+    passwordChangedAt: null,
   };
   const problem = (status: number, code: string) =>
     Response.json(

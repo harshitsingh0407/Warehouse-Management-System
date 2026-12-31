@@ -1,6 +1,12 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client.js';
-import { memberships, organizations, refreshTokens, users } from '../../db/schema/index.js';
+import {
+  memberships,
+  organizations,
+  refreshTokens,
+  users,
+  type RevokeReason,
+} from '../../db/schema/index.js';
 
 /**
  * Repository: the ONLY layer that knows SQL/table names for auth. Functions are plain and
@@ -12,8 +18,21 @@ export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 
 export interface MembershipWithOrg {
   role: (typeof memberships.$inferSelect)['role'];
+  /** The membership itself (per-organization deactivation, ADR-0032). */
+  isActive: boolean;
   org: { id: string; code: string; name: string; isActive: boolean };
 }
+
+const membershipWithOrg = {
+  role: memberships.role,
+  isActive: memberships.isActive,
+  org: {
+    id: organizations.id,
+    code: organizations.code,
+    name: organizations.name,
+    isActive: organizations.isActive,
+  },
+};
 
 export async function findUserByEmail(
   exec: DbExecutor,
@@ -33,42 +52,36 @@ export async function findUserById(exec: DbExecutor, id: string): Promise<UserRo
   return row;
 }
 
-/** All organizations the user may sign in to (active organizations only). */
+/**
+ * All organizations the user may sign in to: active organizations where their membership is
+ * active. A membership deactivated by that organization's admin is simply not offered.
+ */
 export async function findMembershipsForUser(
   exec: DbExecutor,
   userId: string,
 ): Promise<MembershipWithOrg[]> {
   return exec
-    .select({
-      role: memberships.role,
-      org: {
-        id: organizations.id,
-        code: organizations.code,
-        name: organizations.name,
-        isActive: organizations.isActive,
-      },
-    })
+    .select(membershipWithOrg)
     .from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.orgId))
-    .where(and(eq(memberships.userId, userId), eq(organizations.isActive, true)))
+    .where(
+      and(
+        eq(memberships.userId, userId),
+        eq(memberships.isActive, true),
+        eq(organizations.isActive, true),
+      ),
+    )
     .orderBy(organizations.code);
 }
 
+/** One membership, active or not (callers check `isActive` and `org.isActive`). */
 export async function findMembership(
   exec: DbExecutor,
   userId: string,
   orgId: string,
 ): Promise<MembershipWithOrg | undefined> {
   const [row] = await exec
-    .select({
-      role: memberships.role,
-      org: {
-        id: organizations.id,
-        code: organizations.code,
-        name: organizations.name,
-        isActive: organizations.isActive,
-      },
-    })
+    .select(membershipWithOrg)
     .from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.orgId))
     .where(and(eq(memberships.userId, userId), eq(memberships.orgId, orgId)))
@@ -78,6 +91,50 @@ export async function findMembership(
 
 export async function touchLastLogin(exec: DbExecutor, userId: string, at: Date): Promise<void> {
   await exec.update(users).set({ lastLoginAt: at }).where(eq(users.id, userId));
+}
+
+/**
+ * Replace a user's password hash. `temporary: true` (admin reset, CLI) marks it as one the user
+ * must replace; `false` (the user chose it) clears that flag and records when.
+ */
+export async function setPassword(
+  exec: DbExecutor,
+  userId: string,
+  values: { passwordHash: string; temporary: boolean; at: Date },
+): Promise<void> {
+  await exec
+    .update(users)
+    .set({
+      passwordHash: values.passwordHash,
+      mustChangePassword: values.temporary,
+      passwordChangedAt: values.temporary ? null : values.at,
+    })
+    .where(eq(users.id, userId));
+}
+
+/**
+ * Revoke every still-active session of a user: in all organizations (password changed or
+ * reset), or in one organization only (membership deactivated there).
+ */
+export async function revokeAllForUser(
+  exec: DbExecutor,
+  userId: string,
+  reason: RevokeReason,
+  at: Date,
+  options: { orgId?: string } = {},
+): Promise<number> {
+  const rows = await exec
+    .update(refreshTokens)
+    .set({ revokedAt: at, revokedReason: reason })
+    .where(
+      and(
+        eq(refreshTokens.userId, userId),
+        isNull(refreshTokens.revokedAt),
+        options.orgId ? eq(refreshTokens.orgId, options.orgId) : undefined,
+      ),
+    )
+    .returning({ id: refreshTokens.id });
+  return rows.length;
 }
 
 export async function insertRefreshToken(
@@ -135,7 +192,7 @@ export async function markRotated(
 export async function revokeFamily(
   exec: DbExecutor,
   familyId: string,
-  reason: 'logout' | 'reuse_detected' | 'access_revoked',
+  reason: Exclude<RevokeReason, 'rotated'>,
   at: Date,
 ): Promise<number> {
   const rows = await exec

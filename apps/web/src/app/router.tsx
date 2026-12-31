@@ -47,6 +47,14 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            // Set your new password (forced after a temporary one) / Change password (ADR-0032).
+            path: 'account/password',
+            lazy: async () => ({
+              Component: (await import('../features/account/change-password-page'))
+                .ChangePasswordPage,
+            }),
+          },
+          {
             path: 'members',
             lazy: async () => {
               const { MembersPage } = await import('../features/org/members-page');

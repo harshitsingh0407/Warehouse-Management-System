@@ -2,6 +2,7 @@ import type pg from 'pg';
 import { ConfigError, loadDbConfig, type DbConfig } from '../config/env.js';
 import { createDb, type Db } from '../db/client.js';
 import { createPool } from '../db/pool.js';
+import { AppError } from '../lib/errors.js';
 import { createLogger, type Logger } from '../lib/logger.js';
 
 export interface CliContext {
@@ -34,8 +35,18 @@ export async function runCli(name: string, fn: (ctx: CliContext) => Promise<void
     await fn({ config, logger, pool, db: createDb(pool), args: process.argv.slice(2) });
     logger.info(`${name} finished`);
   } catch (err) {
-    logger.error({ err }, `${name} failed`);
     process.exitCode = 1;
+    if (err instanceof AppError && err.expose) {
+      // An expected refusal (duplicate code, email taken, bad arguments): a clear one-line
+      // message for the person at the terminal, no stack trace.
+      process.stderr.write(`\n✖ ${err.detail ?? err.message}\n`);
+      for (const e of err.errors ?? []) {
+        if (e.message !== err.detail) process.stderr.write(`  - ${e.path}: ${e.message}\n`);
+      }
+      logger.warn({ code: err.code }, `${name} refused`);
+    } else {
+      logger.error({ err }, `${name} failed`);
+    }
   } finally {
     await pool.end();
   }

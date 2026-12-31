@@ -10,6 +10,7 @@ import { listResponseSchema } from './pagination.js';
 /** Dotted action prefixes the screen offers as filters, e.g. "auth" matches "auth.login.failed". */
 export const AUDIT_AREAS = [
   'auth',
+  'org',
   'master-data',
   'import',
   'inbound',

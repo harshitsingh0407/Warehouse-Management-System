@@ -1,6 +1,6 @@
 import type { RequestHandler, Response } from 'express';
 import { ErrorCode, permissionsForRole, type Permission } from '@wms/shared';
-import { UnauthenticatedError } from '../lib/errors.js';
+import { ForbiddenError, UnauthenticatedError } from '../lib/errors.js';
 import type { AccessClaims, TokenService } from '../modules/auth/tokens.js';
 import { markGuard } from './require-permission.js';
 
@@ -24,14 +24,27 @@ declare global {
   }
 }
 
+export interface AuthenticateOptions {
+  /**
+   * Accept a token of a user who still has a temporary password (ADR-0032). Only the routes
+   * that let them set their own password use this: GET /auth/me and POST /auth/change-password.
+   * Everything else answers 403 PASSWORD_CHANGE_REQUIRED until the password is changed.
+   */
+  allowPendingPasswordChange?: boolean;
+}
+
 /**
  * Require a valid access token: `Authorization: Bearer <jwt>`.
  *  - valid   → res.locals.auth is set; the request logger gains userId/orgId
  *  - missing → 401 UNAUTHENTICATED
  *  - expired → 401 TOKEN_EXPIRED (the web app refreshes and retries transparently)
+ *  - temporary password still in use → 403 PASSWORD_CHANGE_REQUIRED (unless allowed above)
  * Pure signature check: no database query, so it costs microseconds at any scale.
  */
-export function authenticate(tokens: TokenService): RequestHandler {
+export function authenticate(
+  tokens: TokenService,
+  options: AuthenticateOptions = {},
+): RequestHandler {
   return markGuard(async (req, res, next) => {
     const header = req.get('authorization');
     const match = header ? /^Bearer ([^\s]+)$/i.exec(header) : null;
@@ -48,6 +61,16 @@ export function authenticate(tokens: TokenService): RequestHandler {
     res.locals.auth = { ...claims, permissions: permissionsForRole(claims.role) };
     // From here on, every log line of this request says who and which tenant.
     req.log = req.log.child({ userId: claims.userId, orgId: claims.orgId });
+
+    if (claims.mustChangePassword && !options.allowPendingPasswordChange) {
+      next(
+        new ForbiddenError({
+          code: ErrorCode.PASSWORD_CHANGE_REQUIRED,
+          detail: 'Set your own password before continuing.',
+        }),
+      );
+      return;
+    }
     next();
   }, 'authenticate');
 }

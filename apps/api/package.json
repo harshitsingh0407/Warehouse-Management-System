@@ -24,8 +24,12 @@
     "db:seed": "tsx --conditions=development src/cli/seed.ts",
     "db:reset": "tsx --conditions=development src/cli/reset.ts",
     "db:seed:volume": "tsx --conditions=development src/cli/seed-volume.ts",
+    "org:create": "tsx --conditions=development src/cli/org-create.ts",
+    "org:reset-admin": "tsx --conditions=development src/cli/org-reset-admin.ts",
     "db:migrate:prod": "node dist/cli/migrate.js",
-    "db:seed:prod": "node dist/cli/seed.js"
+    "db:seed:prod": "node dist/cli/seed.js",
+    "org:create:prod": "node dist/cli/org-create.js",
+    "org:reset-admin:prod": "node dist/cli/org-reset-admin.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

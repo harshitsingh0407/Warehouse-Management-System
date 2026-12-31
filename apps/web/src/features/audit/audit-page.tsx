@@ -12,6 +12,7 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 
 const AREA_LABELS: Record<(typeof AUDIT_AREAS)[number], string> = {
   auth: 'Sign-in',
+  org: 'Organization & members',
   'master-data': 'Master data',
   import: 'CSV import',
   inbound: 'Inbound',

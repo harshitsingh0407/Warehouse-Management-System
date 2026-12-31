@@ -13,5 +13,6 @@ export * from './lookup.js';
 export * from './master-data.js';
 export * from './outbound.js';
 export * from './pagination.js';
+export * from './password-policy.js';
 export * from './rbac.js';
 export * from './tasks.js';

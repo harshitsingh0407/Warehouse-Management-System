@@ -1,3 +1,6 @@
+/** "Set your new password" (forced after a temporary password) and "Change password". */
+export const CHANGE_PASSWORD_PATH = '/account/password';
+
 /**
  * Only same-app paths are accepted as a post-login destination. "//evil.com",
  * "/\\evil.com" or "https://evil.com" would turn our login page into an open redirect that

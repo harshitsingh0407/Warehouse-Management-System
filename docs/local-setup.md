@@ -258,6 +258,47 @@ pnpm dev
 For the database tests (`pnpm test`), create a second, disposable database the same way:
 `createdb -U postgres -O wms wms_test`.
 
+## Onboard a new organization (a new client)
+
+The demo organization (ACME) comes from `pnpm db:seed`. A real client gets its **own**
+organization, created by you from the Terminal. Their data is kept apart from ACME's and from every
+other client's. (Background: [ADR-0032](adr/0032-org-onboarding-temporary-passwords-and-member-management.md).)
+
+**1. Create the organization and its first admin:**
+
+```bash
+pnpm org:create --code BLINKIT --name "Blinkit Raebareli" --admin-email admin@blinkit.example --admin-name "Ravi Admin"
+```
+
+- `--code`: what people type at sign-in when they belong to several organizations: 2–32 of
+  `A–Z 0–9 - _`.
+- `--admin-email` must not be registered yet (emails are unique across the whole system).
+
+The command prints a box with a **temporary password, shown only once**. Copy it.
+
+**2. Give the admin their sign-in details privately** (in person, phone, or a direct message, not
+a group chat): the URL, their email and the temporary password.
+
+**3. The admin signs in.** The app shows only **"Set your new password"**; after that, the app
+opens. The organization is empty: the admin sets up warehouses, locations, items and partners.
+
+**4. The admin adds their team:** **Members → Add member** (name, email, role). Each new member
+gets a temporary password shown once to the admin, who shares it the same way. Each member sets
+their own password at first sign-in. The admin can later change roles, reset passwords and
+deactivate members on the same page.
+
+**If the only admin forgets their password** (break-glass, emergency only):
+
+```bash
+pnpm org:reset-admin --org BLINKIT --email admin@blinkit.example
+```
+
+It prints a new temporary password once, signs the admin out everywhere, and records the reset in
+that organization's audit log. Tip for clients: keep **two** admins so this is never needed.
+
+`--help` on either command shows the options. On a deployed server use `pnpm org:create:prod` /
+`pnpm org:reset-admin:prod` (from `apps/api`, after `pnpm build`).
+
 ## If something fails
 
 | Error                                    | Fix                                                                        |
@@ -270,6 +311,7 @@ For the database tests (`pnpm test`), create a second, disposable database the s
 | `SEED_USER_PASSWORD must be set`         | Add it to `apps/api/.env`: at least 12 characters.                         |
 | Port 3000 or 5173 already in use         | `lsof -nP -iTCP:3000 -sTCP:LISTEN` shows which program holds it; close it. |
 | Cannot sign in                           | Run `pnpm db:seed` again and use the exact `SEED_USER_PASSWORD`.           |
+| `org:create` says "already registered"   | That email has an account already; use another email for the new admin.    |
 
 ## Optional — PostgreSQL 16 next to 19
 

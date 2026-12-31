@@ -83,7 +83,7 @@ const PUBLIC = new Set([
 ]);
 
 /** Signed in, but no specific permission needed: about the caller themself. */
-const SIGNED_IN_ONLY = new Set(['GET /api/v1/auth/me']);
+const SIGNED_IN_ONLY = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/change-password']);
 
 describe('route guards', () => {
   const endpoints = inventory();

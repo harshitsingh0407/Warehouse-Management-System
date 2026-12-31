@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import type { Permission } from '@wms/shared';
+import { CHANGE_PASSWORD_PATH } from './return-to';
 import { useAuth } from './use-auth';
 
 export function FullPageSpinner({ label = 'Loading…' }: { label?: string }) {
@@ -26,6 +27,14 @@ export function RequireAuth() {
     const params = new URLSearchParams({ returnTo });
     if (state.reason === 'expired') params.set('expired', '1');
     return <Navigate to={`/login?${params.toString()}`} replace />;
+  }
+  // Still on a generated temporary password (ADR-0032): the only page available is "Set your
+  // new password". The API refuses everything else anyway (PASSWORD_CHANGE_REQUIRED); this
+  // just sends the person straight to the one thing they can do.
+  if (state.session.mustChangePassword && location.pathname !== CHANGE_PASSWORD_PATH) {
+    const returnTo = `${location.pathname}${location.search}`;
+    const query = returnTo === '/' ? '' : `?${new URLSearchParams({ returnTo }).toString()}`;
+    return <Navigate to={`${CHANGE_PASSWORD_PATH}${query}`} replace />;
   }
   return <Outlet />;
 }

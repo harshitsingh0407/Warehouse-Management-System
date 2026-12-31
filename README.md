@@ -65,6 +65,11 @@ pnpm dev
 
 Then open http://localhost:5173.
 
+Onboarding a new client organization: `pnpm org:create` creates it with its first admin and
+prints a one-time password; that admin then adds people on **Members** (see
+[docs/local-setup.md](docs/local-setup.md) and the
+[Phase 11 build log](docs/build-log/phase-11-org-onboarding.md)).
+
 Other checks (see the [Phase 10 build log](docs/build-log/phase-10.md#6-how-to-run--verify)):
 `pnpm security` (secrets, licences, known vulnerabilities); `pnpm --filter @wms/web e2e`
 (Playwright + axe), the Postman collection in [`postman/`](postman/README.md) and
@@ -79,6 +84,7 @@ disposable database, never your dev data.
 | [TECH_STACK_DEEP_DIVE.md](TECH_STACK_DEEP_DIVE.md)                       | Every technology, explained for beginners            |
 | [ENTERPRISE_DATA_FLOW.md](ENTERPRISE_DATA_FLOW.md)                       | How data flows UI → API → database → UI, with traces |
 | [docs/local-setup.md](docs/local-setup.md)                               | Step-by-step local setup on a new machine            |
+| [END_TO_END_WALKTHROUGH.md](END_TO_END_WALKTHROUGH.md)                   | Hands-on test of every feature, as every role        |
 | [docs/architecture.md](docs/architecture.md)                             | How the system is designed                           |
 | [docs/handbook/](docs/handbook/README.md)                                | Learning the stack, chapter by chapter               |
 | [docs/build-log/](docs/build-log/README.md)                              | What each phase built and how data flows             |

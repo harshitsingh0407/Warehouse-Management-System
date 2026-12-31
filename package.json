@@ -19,6 +19,8 @@
     "db:seed": "pnpm --filter @wms/api db:seed",
     "db:reset": "pnpm --filter @wms/api db:reset",
     "db:seed:volume": "pnpm --filter @wms/api db:seed:volume",
+    "org:create": "pnpm --filter @wms/api org:create",
+    "org:reset-admin": "pnpm --filter @wms/api org:reset-admin",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

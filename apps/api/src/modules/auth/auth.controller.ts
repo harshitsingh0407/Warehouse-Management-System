@@ -1,5 +1,5 @@
 import type { CookieOptions, RequestHandler, Response } from 'express';
-import type { LoginRequest } from '@wms/shared';
+import type { ChangePasswordRequest, LoginRequest } from '@wms/shared';
 import type { Config } from '../../config/env.js';
 import { getAuth } from '../../middleware/authenticate.js';
 import { validated } from '../../middleware/validate.js';
@@ -68,5 +68,14 @@ export function createAuthController(service: AuthService, config: Pick<Config, 
     res.json(await service.me(getAuth(res)));
   };
 
-  return { login, refresh, logout, me };
+  /**
+   * POST /auth/change-password — answers like login (new session: cookie + body), because
+   * changing the password ends every old session, this one included.
+   */
+  const changePassword: RequestHandler = async (req, res) => {
+    const { body } = validated<{ body: ChangePasswordRequest }>(res);
+    sendSession(res, await service.changePassword(getAuth(res), body, requestContext(req, res)));
+  };
+
+  return { login, refresh, logout, me, changePassword };
 }

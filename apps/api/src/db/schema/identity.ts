@@ -51,7 +51,20 @@ export const users = pgTable(
     displayName: text('display_name').notNull(),
     /** argon2id PHC string ("$argon2id$v=19$m=...") — includes its own salt and parameters. */
     passwordHash: text('password_hash').notNull(),
+    /**
+     * Account-wide switch (all organizations). Organization admins never change it: they
+     * deactivate a MEMBERSHIP instead (memberships.is_active), because a user may also work
+     * for other organizations (ADR-0032).
+     */
     isActive: boolean('is_active').notNull().default(true),
+    /**
+     * True while the password is a generated temporary one (set by `pnpm org:create`, by an
+     * admin adding a member or resetting a password). Until the user sets their own, the API
+     * only allows /auth/me, /auth/change-password and /auth/logout (ADR-0032).
+     */
+    mustChangePassword: boolean('must_change_password').notNull().default(false),
+    /** When the user last set their own password (null: never, e.g. seeded demo users). */
+    passwordChangedAt: timestamp('password_changed_at', { withTimezone: true }),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -76,17 +89,40 @@ export const memberships = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     /** text + CHECK instead of a Postgres ENUM: adding a role later is a simple migration. */
     role: text('role', { enum: ROLES }).notNull(),
+    /**
+     * Deactivation is per organization: a deactivated member can't sign in to THIS
+     * organization (and their next token refresh here fails), while their history and any
+     * other organization's access stay untouched. Rows are never deleted (ADR-0032).
+     */
+    isActive: boolean('is_active').notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     primaryKey({ columns: [t.orgId, t.userId], name: 'memberships_pk' }),
     index('memberships_user_idx').on(t.userId),
+    // "How many active admins does this organization have?" — the last-admin guard runs this
+    // (and locks the rows it finds) on every role change and deactivation.
+    index('memberships_active_admins_idx')
+      .on(t.orgId)
+      .where(sql`${t.role} = 'admin' AND ${t.isActive}`),
     check('memberships_role_ck', sql`${t.role} IN ('admin', 'manager', 'operator', 'viewer')`),
   ],
 );
 
-export const REVOKE_REASONS = ['rotated', 'logout', 'reuse_detected', 'access_revoked'] as const;
+/**
+ * Why a refresh token stopped working. `password_changed` / `password_reset` (ADR-0032) end
+ * every session of a user whose password changed, so a stolen session can't outlive it.
+ */
+export const REVOKE_REASONS = [
+  'rotated',
+  'logout',
+  'reuse_detected',
+  'access_revoked',
+  'password_changed',
+  'password_reset',
+] as const;
+export type RevokeReason = (typeof REVOKE_REASONS)[number];
 
 /**
  * Refresh tokens (ADR-0004). Only the SHA-256 hash is stored: a database leak does not leak

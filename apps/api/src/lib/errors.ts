@@ -81,9 +81,13 @@ export class UnauthenticatedError extends AppError {
   }
 }
 
+/** 403. The default code is FORBIDDEN; a few cases use a more specific one the web app acts on. */
 export class ForbiddenError extends AppError {
-  constructor(options: AppErrorOptions = {}) {
-    super(403, ErrorCode.FORBIDDEN, 'Forbidden', options);
+  constructor({
+    code = ErrorCode.FORBIDDEN,
+    ...options
+  }: AppErrorOptions & { code?: string } = {}) {
+    super(403, code, 'Forbidden', options);
   }
 }
 

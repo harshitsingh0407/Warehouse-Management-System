@@ -31,6 +31,21 @@ export const ErrorCode = {
   SESSION_EXPIRED: 'SESSION_EXPIRED',
   // Login needs an organization choice (user belongs to several) — 422
   ORGANIZATION_REQUIRED: 'ORGANIZATION_REQUIRED',
+  // Users and passwords (ADR-0032)
+  /** 403: the user still has a temporary password; only change-password, me and logout work. */
+  PASSWORD_CHANGE_REQUIRED: 'PASSWORD_CHANGE_REQUIRED',
+  /** 400: the new password breaks the password policy; `errors` points at the field. */
+  WEAK_PASSWORD: 'WEAK_PASSWORD',
+  /** 400: the "current password" given to change-password is wrong. */
+  WRONG_PASSWORD: 'WRONG_PASSWORD',
+  /** 409: an account with this email already exists (emails are unique across the system). */
+  EMAIL_TAKEN: 'EMAIL_TAKEN',
+  /** 422: the change would leave the organization without an active admin. */
+  LAST_ADMIN: 'LAST_ADMIN',
+  /** 422: admins can't deactivate themselves or change their own role here. */
+  CANNOT_CHANGE_SELF: 'CANNOT_CHANGE_SELF',
+  /** 422: the user also belongs to another organization, so only they can change their password. */
+  SHARED_ACCOUNT: 'SHARED_ACCOUNT',
   // Master data (Phase 3)
   /** 409: the record changed since the client read it (optimistic concurrency, ADR-0013). */
   STALE_VERSION: 'STALE_VERSION',
